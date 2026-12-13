@@ -131,3 +131,25 @@ machine is repeated as an exact step in README.md -> HUMAN-STEPS.
 - **D16. Windows socket hardening.** The status server turns off `SO_REUSEADDR`, which
   `http.server` enables by default and which on Windows lets another socket bind the same
   port. It sets `SO_EXCLUSIVEADDRUSE` instead.
+- **D17. Restart on failure.** The task is configured as specified (3 restarts, 1 minute
+  apart), but Task Scheduler's restart applies to the task *failing to run*. A clean exit or an
+  in-process error doesn't trigger it, so HubWatch is resilient on its own: a crashing cycle is
+  logged and retried, a busy status port is retried every cycle, and the OS releases the file
+  lock if the process dies. Documented in the README troubleshooting section.
+- **D18. PATH stays unexpanded.** The shim folder goes into the user PATH as the literal
+  `%LOCALAPPDATA%\HubWatch\bin`, using an `ExpandString` registry value. The read uses
+  `DoNotExpandEnvironmentNames`, so existing `%VAR%` entries are not flattened, and no
+  expanded profile path is ever written. Setting a throwaway user variable afterwards
+  broadcasts `WM_SETTINGCHANGE`, so new terminals see the change.
+- **D19. The installer refuses an elevated shell.** Everything is per-user; an elevated run
+  would create the task and files with the wrong owner. A UAC-filtered admin account in a
+  normal window works.
+- **D20. Privacy test without storing private data.** `tests/test_repo.py` scans the files
+  that get published for real-looking email addresses (only example domains are allowed), tailnet
+  hostnames, Tailscale IPs and absolute user-profile paths. It also checks for the current account and
+  machine name, which it reads from the environment **at test time**, so they are never written
+  into the repo.
+- **D21. Demo material uses fake data only.** `docs/demo-status-page.jpg` is a screenshot of
+  `hubwatch demo` (fake apps, no probes). The README's `check` sample is rendered from the same
+  fake data set, because the build may not probe the real machine. The `list` and `add` samples
+  are real output against a scratch data folder.

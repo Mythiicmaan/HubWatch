@@ -94,10 +94,10 @@ the pinned files, and DECISIONS.md covers F1-F3.
   three example `hubwatch add` commands, fact verification).
 
 **Acceptance (tests):**
-- [ ] Static script checks: `SupportsShouldProcess`, IgnoreNew, a restart count of 3 at a 1-minute
+- [x] Static script checks: `SupportsShouldProcess`, IgnoreNew, a restart count of 3 at a 1-minute
       interval, `-KeepData`, the `tailscale serve` hint, and no hardcoded user or profile paths.
-- [ ] Hygiene test: no personal paths or real email addresses in tracked text files.
-- [ ] The README contains every required section.
+- [x] Hygiene test: no personal paths or real email addresses in tracked text files.
+- [x] The README contains every required section.
 
 ## Stretch (only if all MVP tests pass)
 
