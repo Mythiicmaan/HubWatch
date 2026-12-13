@@ -129,6 +129,8 @@ def test_ascii_escaped_names_round_trip(fake_powershell):
 def test_task_script_avoids_console_settings():
     assert "[Console]" not in TASK_QUERY_PS1
     assert "fatal" in TASK_QUERY_PS1 and "ConvertTo-AsciiJson" in TASK_QUERY_PS1
+    # Casting a dictionary variable to [pscustomobject] in a loop broke on PowerShell 5.1.
+    assert "pscustomobject" not in TASK_QUERY_PS1.lower()
 
 
 def test_missing_powershell(monkeypatch):

@@ -87,7 +87,9 @@ def aggregate(checks: Iterable[CheckResult]) -> Status:
 # no usable console, and setting OutputEncoding then throws. Instead the JSON is made pure
 # ASCII (\uXXXX escapes), which reads the same in any console code page. A failure outside
 # the per-task try/catch is reported as {"fatal": "..."} on stdout, because with
-# -EncodedCommand PowerShell wraps stderr in CLIXML.
+# -EncodedCommand PowerShell wraps stderr in CLIXML. Rows are plain hashtables, never cast
+# to [pscustomobject]: in Windows PowerShell 5.1 casting a dictionary variable that way
+# inside a loop failed with "Argument types do not match" on a real machine.
 TASK_QUERY_PS1 = r"""
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -102,7 +104,7 @@ try {
   $names = ConvertFrom-Json -InputObject $env:HUBWATCH_TASKS
   $out = New-Object System.Collections.Generic.List[object]
   foreach ($n in $names) {
-    $r = [ordered]@{ name = $n; found = $false; state = $null; last_result = $null; last_run = $null; error = $null }
+    $r = @{ name = [string]$n; found = $false; state = $null; last_result = $null; last_run = $null; error = $null }
     try {
       $p = @{ TaskName = $n }
       $i = $n.LastIndexOf('\')
@@ -121,11 +123,12 @@ try {
       if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { $r.error = 'not found' }
       else { $r.error = [string]$_.Exception.Message }
     }
-    $out.Add([pscustomobject]$r)
+    [void]$out.Add($r)
   }
-  $json = ConvertTo-Json -InputObject @($out) -Compress -Depth 3
+  $json = ConvertTo-Json -InputObject $out.ToArray() -Compress -Depth 3
 } catch {
-  $json = ConvertTo-Json -InputObject ([pscustomobject]@{ fatal = [string]$_.Exception.Message }) -Compress
+  $msg = 'line {0}: {1}' -f $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message
+  $json = ConvertTo-Json -InputObject @{ fatal = $msg } -Compress
 }
 ConvertTo-AsciiJson $json
 """

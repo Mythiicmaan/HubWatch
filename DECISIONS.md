@@ -168,4 +168,7 @@ machine is repeated as an exact step in README.md -> HUMAN-STEPS.
   code page reads the same JSON; a failure outside the per-task try/catch comes back as
   `{"fatal": "..."}` on stdout; and stderr CLIXML is unwrapped into plain text for the
   "unknown" detail. The status page headline now says "Only sample apps so far" instead of
-  "No apps registered yet" when only samples are listed.
+  "No apps registered yet" when only samples are listed. A second real run then reported
+  "Argument types do not match": casting the per-task dictionary to `[pscustomobject]` inside
+  the loop fails on Windows PowerShell 5.1, so rows are now plain hashtables, and the fatal
+  message includes the script line number.
