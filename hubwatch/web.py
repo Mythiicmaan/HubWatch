@@ -219,13 +219,18 @@ def render_html(snapshot: dict[str, Any], now: float | None = None) -> str:
     now = time.time() if now is None else now
     service = snapshot.get("service", {})
     summary = snapshot.get("summary", {})
-    cls, headline = _headline(summary)
+    first_check_pending = not service.get("last_cycle_at")
+    if first_check_pending:
+        cls, headline = "neutral", "First check running..."
+    else:
+        cls, headline = _headline(summary)
     apps = sorted(
         snapshot.get("apps", []),
         key=lambda a: (bool(a.get("sample")), STATUS_ORDER.get(a.get("status"), 9), a.get("name", "")),
     )
     interval = int(service.get("interval_seconds") or 120)
-    meta = [f"Checked {escape(_clock(service.get('last_cycle_at'), now))}", f"every {max(1, interval // 60)} min"]
+    checked = "Not checked yet" if first_check_pending else f"Checked {_clock(service.get('last_cycle_at'), now)}"
+    meta = [escape(checked), f"every {max(1, interval // 60)} min"]
     banners = []
     if service.get("in_grace"):
         banners.append(
@@ -238,7 +243,8 @@ def render_html(snapshot: dict[str, Any], now: float | None = None) -> str:
         banners.append("Email alerts are disabled in config.toml.")
     elif email.get("last_error"):
         banners.append(f"Email alerts are failing: {escape(email['last_error'])}.")
-    cards = "".join(_app_card(a, now) for a in apps) or '<p class="meta">Nothing to show yet.</p>'
+    empty = "Refresh in a moment." if first_check_pending else "Nothing to show yet."
+    cards = "".join(_app_card(a, now) for a in apps) or f'<p class="meta">{empty}</p>'
     title = f"HubWatch - {headline}"
     return (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"

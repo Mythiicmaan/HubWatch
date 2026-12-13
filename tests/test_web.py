@@ -169,6 +169,8 @@ def test_render_headline_and_order():
         ({}, {"apps": 0, "samples": 2, "up": 0, "down": 0}, "Only sample apps so far"),
         ({}, {"down": 0, "up": 2}, "All 2 apps up"),
         ({}, {"down": 0, "unknown": 1, "up": 1}, "1 of 2 unknown"),
+        ({"last_cycle_at": None}, {"apps": 0, "samples": 0}, "First check running..."),
+        ({"last_cycle_at": None}, {"apps": 0, "samples": 0}, "Not checked yet"),
     ],
 )
 def test_render_banners_and_headlines(service_patch, summary_patch, expected):
