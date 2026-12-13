@@ -57,12 +57,12 @@ the pinned files, and DECISIONS.md covers F1-F3.
   keyring is never called.
 
 **Acceptance (tests with a fake clock, fake prober and fake SMTP):**
-- [ ] No alert during grace; the alert goes out 10 minutes after grace or after the first
+- [x] No alert during grace; the alert goes out 10 minutes after grace or after the first
       failure, whichever is later.
-- [ ] The alert is sent once and retried if the send fails; recovery is sent once and only
+- [x] The alert is sent once and retried if the send fails; recovery is sent once and only
       after an alert.
-- [ ] Unknown status never alerts; sample apps never alert.
-- [ ] Disabled email: keyring is never called. Missing password: no send, warning
+- [x] Unknown status never alerts; sample apps never alert.
+- [x] Disabled email: keyring is never called. Missing password: no send, warning
       logged. The password never appears in logs.
 
 ## M4. Status page, `serve`, single instance, smoke test

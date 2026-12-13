@@ -206,6 +206,25 @@ def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
     return EXIT_PROBLEM if down else EXIT_OK
 
 
+def cmd_test_email(args: argparse.Namespace, paths: Paths) -> int:
+    from hubwatch.alerts import EmailNotifier
+
+    cfg, _apps = _load(paths)
+    if not cfg.email.enabled:
+        print("Email is disabled in config.toml ([email] enabled = false); nothing sent.")
+        return EXIT_OK
+    notifier = EmailNotifier(cfg.email)
+    ok = notifier.send(
+        "[HubWatch] Test message",
+        "This is a test message from HubWatch.\nIf you can read it, down/recovery alerts will reach you.\n",
+    )
+    if ok:
+        print("Test email sent to the configured recipient.")
+        return EXIT_OK
+    _err(f"test email not sent: {notifier.last_error or 'unknown error'}")
+    return EXIT_PROBLEM
+
+
 # --------------------------------------------------------------------------- parser
 
 
@@ -255,6 +274,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name", nargs="?", help="check only this app")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("test-email", help="send a test alert using config.toml and the keyring password")
+    p.set_defaults(func=cmd_test_email)
 
     return parser
 
