@@ -41,11 +41,11 @@ the pinned files, and DECISIONS.md covers F1-F3.
   (or `--json`) and exits 1 if any non-sample app is down.
 
 **Acceptance (tests; subprocess, socket, urllib and psutil all mocked):**
-- [ ] Task results: success, running, never-run, failure codes, disabled, not found,
+- [x] Task results: success, running, never-run, failure codes, disabled, not found,
       PowerShell missing, timeout, bad JSON.
-- [ ] Port open, refused and timeout; HTTP 200, 500, timeout and refused; process found or
+- [x] Port open, refused and timeout; HTTP 200, 500, timeout and refused; process found or
       missing, with or without `.exe`.
-- [ ] Aggregation and exit codes.
+- [x] Aggregation and exit codes.
 
 ## M3. Watchdog loop and email alerts
 

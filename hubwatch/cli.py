@@ -179,6 +179,33 @@ def cmd_remove(args: argparse.Namespace, paths: Paths) -> int:
     return EXIT_OK
 
 
+def cmd_check(args: argparse.Namespace, paths: Paths) -> int:
+    from hubwatch.probes import Prober, Status
+
+    cfg, apps = _load(paths)
+    if args.name:
+        app = find_app(apps, args.name)
+        if app is None:
+            raise CliError(f"no app named {args.name!r}")
+        apps = [app]
+    if not apps:
+        print("No apps registered.")
+        return EXIT_OK
+    results = Prober(timeout=cfg.watch.probe_timeout_seconds).probe(apps)
+    if args.json:
+        payload = [dict(results[a.name].to_dict(), kind=a.kind, sample=a.sample) for a in apps]
+        print(json.dumps(payload, indent=2))
+    else:
+        rows = []
+        for a in apps:
+            r = results[a.name]
+            status = str(r.status).upper() + (" (sample)" if a.sample else "")
+            rows.append([a.name, a.kind, status, r.summary])
+        print(format_table(["NAME", "KIND", "STATUS", "DETAILS"], rows))
+    down = [a.name for a in apps if results[a.name].status == Status.DOWN and not a.sample]
+    return EXIT_PROBLEM if down else EXIT_OK
+
+
 # --------------------------------------------------------------------------- parser
 
 
@@ -223,6 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name", nargs="?", help="app name")
     p.add_argument("--samples", action="store_true", help="remove all fake sample apps")
     p.set_defaults(func=cmd_remove)
+
+    p = sub.add_parser("check", help="probe every app once and print the result (exit 1 if any is down)")
+    p.add_argument("name", nargs="?", help="check only this app")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(func=cmd_check)
 
     return parser
 
