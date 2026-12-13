@@ -102,7 +102,7 @@ def test_missing_powershell(monkeypatch):
 @pytest.mark.parametrize(
     "info, status, fragment",
     [
-        (TaskInfo("A", True, "Ready", 0, "2026-01-02T03:04:05"), Status.UP, "last run succeeded, last run 2026-01-02 03:04"),
+        (TaskInfo("A", True, "Ready", 0, "2026-01-02T03:04:05"), Status.UP, "last run succeeded (2026-01-02 03:04)"),
         (TaskInfo("A", True, "Running", 0x41301), Status.UP, "running now"),
         (TaskInfo("A", True, "Ready", 0x41303, "1999-11-30T00:00:00"), Status.UP, "has not run yet"),
         (TaskInfo("A", True, "Queued", 0x41325), Status.UP, "queued"),

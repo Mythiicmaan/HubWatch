@@ -232,7 +232,7 @@ def evaluate_task(info: TaskInfo | None, query_error: str | None = None) -> Chec
     code = info.last_result & 0xFFFFFFFF
     when = ""
     if info.last_run and code not in (0x41303,):
-        when = f", last run {info.last_run[:16].replace('T', ' ')}"
+        when = f" ({info.last_run[:16].replace('T', ' ')})"
     if code in TASK_RESULT_OK:
         return CheckResult("task", Status.UP, f"{state}; {TASK_RESULT_OK[code]}{when}")
     return CheckResult("task", Status.DOWN, f"{state}; last result 0x{code:X} ({describe_task_result(code)}){when}")

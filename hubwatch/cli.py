@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from typing import Sequence
 
 from hubwatch import __version__, ports
@@ -225,6 +226,38 @@ def cmd_test_email(args: argparse.Namespace, paths: Paths) -> int:
     return EXIT_PROBLEM
 
 
+def cmd_serve(args: argparse.Namespace, paths: Paths) -> int:
+    from hubwatch.service import serve
+
+    paths.ensure()
+    cfg = load_config(paths.config)
+    load_registry(paths.registry)  # create/validate before going into the background
+    return serve(paths, cfg, console=not args.quiet)
+
+
+def cmd_stop(args: argparse.Namespace, paths: Paths) -> int:
+    from hubwatch.lock import is_locked
+
+    if not is_locked(paths.lock_file):
+        print("HubWatch is not running.")
+        return EXIT_OK
+    paths.stop_file.write_text("stop\n", encoding="utf-8")
+    deadline = time.monotonic() + args.timeout
+    while time.monotonic() < deadline:
+        if not is_locked(paths.lock_file):
+            print("HubWatch stopped.")
+            return EXIT_OK
+        time.sleep(0.25)
+    _err(f"HubWatch did not stop within {args.timeout:g}s")
+    return EXIT_PROBLEM
+
+
+def cmd_demo(args: argparse.Namespace, paths: Paths) -> int:
+    from hubwatch.service import run_demo
+
+    return run_demo(port=args.port, seconds=args.seconds)
+
+
 # --------------------------------------------------------------------------- parser
 
 
@@ -277,6 +310,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("test-email", help="send a test alert using config.toml and the keyring password")
     p.set_defaults(func=cmd_test_email)
+
+    p = sub.add_parser("serve", help="run the watchdog and status page (what the logon task runs)")
+    p.add_argument("--quiet", action="store_true", help="log to the log file only")
+    p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("stop", help="ask the running service to stop")
+    p.add_argument("--timeout", type=float, default=15.0, help="seconds to wait (default 15)")
+    p.set_defaults(func=cmd_stop)
+
+    p = sub.add_parser("demo", help="serve the status page with fake data (no probes, no email)")
+    p.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: any free port)")
+    p.add_argument("--seconds", type=float, default=None, help="exit after this many seconds")
+    p.set_defaults(func=cmd_demo)
 
     return parser
 

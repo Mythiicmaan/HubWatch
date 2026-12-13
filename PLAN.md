@@ -74,9 +74,9 @@ the pinned files, and DECISIONS.md covers F1-F3.
   Ctrl+C/Ctrl+Break handling. `hubwatch stop`. `hubwatch demo` serves a page with fake data.
 
 **Acceptance:**
-- [ ] Unit tests: page rendering and escaping, JSON shape, `/health` (ok and stale), 404,
+- [x] Unit tests: page rendering and escaping, JSON shape, `/health` (ok and stale), 404,
       non-loopback bind impossible, lock exclusivity.
-- [ ] The smoke test starts `serve` in a subprocess with mocked probes and a temp data dir,
+- [x] The smoke test starts `serve` in a subprocess with mocked probes and a temp data dir,
       polls `/health`, checks `/api/status`, stops it via `hubwatch stop` and asserts it exits
       and leaves no process running (it is killed after a timeout if needed).
 

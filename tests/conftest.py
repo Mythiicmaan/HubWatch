@@ -28,6 +28,12 @@ def _blocked(*_args, **_kwargs):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_home(tmp_path, monkeypatch):
+    """Even tests that don't ask for `home` can never touch the real data folder."""
+    monkeypatch.setenv("HUBWATCH_HOME", str(tmp_path / "isolated-home"))
+
+
+@pytest.fixture(autouse=True)
 def _block_real_system(monkeypatch):
     monkeypatch.setattr(subprocess, "run", _blocked)
     monkeypatch.setattr(psutil, "net_connections", _blocked)
