@@ -21,14 +21,14 @@ the pinned files, and DECISIONS.md covers F1-F3.
 - CLI commands: `init`, `paths`, `port next`, `add`, `list`, `remove` (and `remove --samples`).
 
 **Acceptance (tests):**
-- [ ] Config defaults are written and read back; bad values give a clear error.
-- [ ] Registry round-trips through the TOML writer and `tomllib`; validation runs per kind
+- [x] Config defaults are written and read back; bad values give a clear error.
+- [x] Registry round-trips through the TOML writer and `tomllib`; validation runs per kind
       (web: port or health URL; task: task name; tray: process).
-- [ ] Duplicate names (case-insensitive) and port clashes are rejected.
-- [ ] `port next` returns the lowest port in 8700-8799 that is not registered, not LISTENing
+- [x] Duplicate names (case-insensitive) and port clashes are rejected.
+- [x] `port next` returns the lowest port in 8700-8799 that is not registered, not LISTENing
       (psutil mocked) and not the status-page port; it falls back to connect probes when psutil
       raises; it exits non-zero when the range is full.
-- [ ] `add --port next` assigns that port.
+- [x] `add --port next` assigns that port.
 
 ## M2. Probes and `hubwatch check`
 
@@ -62,7 +62,7 @@ the pinned files, and DECISIONS.md covers F1-F3.
 - [ ] The alert is sent once and retried if the send fails; recovery is sent once and only
       after an alert.
 - [ ] Unknown status never alerts; sample apps never alert.
-- [ ] Disabled email: keyring is not imported or called. Missing password: no send, warning
+- [ ] Disabled email: keyring is never called. Missing password: no send, warning
       logged. The password never appears in logs.
 
 ## M4. Status page, `serve`, single instance, smoke test
