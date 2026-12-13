@@ -121,8 +121,15 @@ machine is repeated as an exact step in README.md -> HUMAN-STEPS.
 - **D12. Stopping.** `hubwatch stop` writes a stop-request file that the service checks every
   second. The smoke test and `uninstall.ps1` use it, and the status page stays strictly
   read-only, with no shutdown endpoint.
-- **D13. Service state stays in memory.** Restarting resets the down timers, and the new grace
-  period covers the gap. Persisting state across reboots was left for later.
+- **D13. Alert state is persisted (stretch S2, replaces "in memory only").** After each cycle,
+  `state.json` in the data folder records each app's first-failure time and whether a DOWN
+  email went out, and it is reloaded at start. A crash-restart, upgrade or reboot therefore
+  never repeats a DOWN email or loses the RECOVERED one. This stays safe across reboots with no
+  boot-ID check, because the down clock never starts before the new grace period ends. An
+  unreadable state file is ignored with a warning.
+- **D13b. Stretch S1 not done.** Parsing `tailscale serve status --json` was skipped: the format
+  is undocumented (F3), the build may not run `tailscale` to see real output, and a guessed
+  parser would be untested against reality.
 - **D14. Registry reloaded every cycle.** `hubwatch add` and `hubwatch remove` take effect
   without restarting the service. If `apps.toml` is hand-edited into an invalid state, the
   service logs the error and keeps the last good registry.

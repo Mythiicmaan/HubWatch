@@ -101,6 +101,8 @@ the pinned files, and DECISIONS.md covers F1-F3.
 
 ## Stretch (only if all MVP tests pass)
 
-- S1: a status-page "phone link" hint read from `tailscale serve status --json`, parsed
-  tolerantly and tested on a fixture. Optional, because the format isn't documented.
-- S2: keep down timers across service restarts (same boot only).
+- [ ] S1: a status-page "phone link" hint read from `tailscale serve status --json`, parsed
+  tolerantly and tested on a fixture. **Not done:** the format is undocumented and the build
+  cannot run `tailscale` (DECISIONS D13b).
+- [x] S2: keep down timers and the alert-sent flag across service restarts and reboots
+  (`state.json`, DECISIONS D13), so a restart never repeats a DOWN email or loses a RECOVERED one.

@@ -138,6 +138,7 @@ def serve(paths: Paths, cfg: Config, prober=None, notifier=None, console: bool =
             notifier or EmailNotifier(cfg.email),
             status_port=cfg.status_page.port,
             email_enabled=cfg.email.enabled,
+            state_path=paths.state_file,
         )
         page = _StatusPage(cfg.status_page.port, watchdog.snapshot, make_health(watchdog, cfg.watch.interval_seconds))
         log.info(

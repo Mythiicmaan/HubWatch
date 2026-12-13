@@ -57,6 +57,10 @@ class Paths:
         return self.root / "hubwatch.lock"
 
     @property
+    def state_file(self) -> Path:
+        return self.root / "state.json"
+
+    @property
     def stop_file(self) -> Path:
         return self.root / "stop.request"
 

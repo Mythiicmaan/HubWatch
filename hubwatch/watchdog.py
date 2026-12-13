@@ -11,10 +11,13 @@ Rules (see DECISIONS.md D8-D11):
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from hubwatch import __version__
@@ -64,6 +67,7 @@ class Watchdog:
         started_at: float | None = None,
         status_port: int | None = None,
         email_enabled: bool = True,
+        state_path: Path | None = None,
     ):
         self.watch = watch
         self.load_apps = load_apps
@@ -80,7 +84,64 @@ class Watchdog:
         self._apps: list[App] = []
         self._states: dict[str, AppState] = {}
         self._lock = threading.Lock()
+        self.state_path = state_path
+        self._saved_state: str | None = None
+        if state_path is not None:
+            self._load_state()
         self._snapshot = self._build_snapshot(self.started_at)
+
+    # ------------------------------------------------------------------ persisted alert state
+    # Only the down clock and the alert flag are kept, so a restart (crash, upgrade or reboot)
+    # never repeats a DOWN email or loses a RECOVERED one. Restoring an old first-failure time
+    # is safe: the down clock never starts before the grace period ends.
+
+    def _load_state(self) -> None:
+        assert self.state_path is not None
+        try:
+            text = self.state_path.read_text(encoding="utf-8")
+            data = json.loads(text)
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as exc:
+            log.warning("ignoring unreadable state file %s (%s)", self.state_path.name, exc)
+            return
+        apps = data.get("apps") if isinstance(data, dict) else None
+        if not isinstance(apps, dict):
+            log.warning("ignoring state file %s: unexpected format", self.state_path.name)
+            return
+        for name, saved in apps.items():
+            if not isinstance(name, str) or not isinstance(saved, dict):
+                continue
+            first = saved.get("first_fail_at")
+            if isinstance(first, bool) or not isinstance(first, (int, float)):
+                first = None
+            self._states[name] = AppState(first_fail_at=first, alert_sent=saved.get("alert_sent") is True)
+        self._saved_state = self._state_text()
+        if self._states:
+            log.info("restored alert state for %d app(s)", len(self._states))
+
+    def _state_text(self) -> str:
+        apps = {
+            name: {"first_fail_at": st.first_fail_at, "alert_sent": st.alert_sent}
+            for name, st in sorted(self._states.items())
+            if st.first_fail_at is not None or st.alert_sent
+        }
+        return json.dumps({"version": 1, "apps": apps}, sort_keys=True)
+
+    def _save_state(self) -> None:
+        if self.state_path is None:
+            return
+        text = self._state_text()
+        if text == self._saved_state:
+            return
+        tmp = self.state_path.with_name(self.state_path.name + ".tmp")
+        try:
+            tmp.write_text(text, encoding="utf-8")
+            os.replace(tmp, self.state_path)
+        except OSError as exc:
+            log.warning("could not save alert state (%s)", exc)
+            return
+        self._saved_state = text
 
     # ------------------------------------------------------------------ cycle
 
@@ -136,6 +197,7 @@ class Watchdog:
                 for app, _since in to_recover:
                     self._states[app.name].alert_sent = False
 
+        self._save_state()
         self.cycles += 1
         self.last_cycle_at = now
         snapshot = self._build_snapshot(now)

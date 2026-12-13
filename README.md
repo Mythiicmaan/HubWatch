@@ -79,6 +79,8 @@ media-indexer    task  UNKNOWN  task: cannot read task: Access is denied.
 - **Alerts.** Apps that cross the 10-minute threshold in the same cycle share one email. If a send
   fails, it is retried on the next cycle. When an app that triggered an alert comes back, one
   recovery email follows.
+- **Restarts.** Alert state (`state.json`) survives crashes, upgrades and reboots, so a restart
+  never repeats a DOWN email or swallows the RECOVERED one.
 - **Sample apps.** The registry starts with fake `demo-*` apps marked `sample = true`. They are
   shown but never alert. Remove them with `hubwatch remove --samples`.
 
