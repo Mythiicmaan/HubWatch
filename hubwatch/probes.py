@@ -8,10 +8,12 @@ Nothing here needs elevation.
 from __future__ import annotations
 
 import base64
+import html
 import http.client
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -80,35 +82,52 @@ def aggregate(checks: Iterable[CheckResult]) -> Status:
 
 # Read-only query. Task names arrive as JSON in an environment variable, so nothing the
 # user typed is ever spliced into the command text.
+#
+# The script never touches [Console] settings: run from the background service there may be
+# no usable console, and setting OutputEncoding then throws. Instead the JSON is made pure
+# ASCII (\uXXXX escapes), which reads the same in any console code page. A failure outside
+# the per-task try/catch is reported as {"fatal": "..."} on stdout, because with
+# -EncodedCommand PowerShell wraps stderr in CLIXML.
 TASK_QUERY_PS1 = r"""
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-$names = ConvertFrom-Json -InputObject $env:HUBWATCH_TASKS
-$out = New-Object System.Collections.Generic.List[object]
-foreach ($n in $names) {
-  $r = [ordered]@{ name = $n; found = $false; state = $null; last_result = $null; last_run = $null; error = $null }
-  try {
-    $p = @{ TaskName = $n }
-    $i = $n.LastIndexOf('\')
-    if ($i -ge 0) {
-      $folder = $n.Substring(0, $i + 1)
-      if (-not $folder.StartsWith('\')) { $folder = '\' + $folder }
-      $p = @{ TaskName = $n.Substring($i + 1); TaskPath = $folder }
-    }
-    $t = @(Get-ScheduledTask @p -ErrorAction Stop)[0]
-    $info = Get-ScheduledTaskInfo -InputObject $t -ErrorAction Stop
-    $r.found = $true
-    $r.state = [string]$t.State
-    $r.last_result = [int64]$info.LastTaskResult
-    if ($info.LastRunTime) { $r.last_run = $info.LastRunTime.ToString('s') }
-  } catch {
-    if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { $r.error = 'not found' }
-    else { $r.error = [string]$_.Exception.Message }
+function ConvertTo-AsciiJson([string]$s) {
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($c in $s.ToCharArray()) {
+    if ([int]$c -gt 126) { [void]$sb.AppendFormat('\u{0:x4}', [int]$c) } else { [void]$sb.Append($c) }
   }
-  $out.Add([pscustomobject]$r)
+  $sb.ToString()
 }
-ConvertTo-Json -InputObject @($out) -Compress -Depth 3
+try {
+  $names = ConvertFrom-Json -InputObject $env:HUBWATCH_TASKS
+  $out = New-Object System.Collections.Generic.List[object]
+  foreach ($n in $names) {
+    $r = [ordered]@{ name = $n; found = $false; state = $null; last_result = $null; last_run = $null; error = $null }
+    try {
+      $p = @{ TaskName = $n }
+      $i = $n.LastIndexOf('\')
+      if ($i -ge 0) {
+        $folder = $n.Substring(0, $i + 1)
+        if (-not $folder.StartsWith('\')) { $folder = '\' + $folder }
+        $p = @{ TaskName = $n.Substring($i + 1); TaskPath = $folder }
+      }
+      $t = @(Get-ScheduledTask @p -ErrorAction Stop)[0]
+      $info = Get-ScheduledTaskInfo -InputObject $t -ErrorAction Stop
+      $r.found = $true
+      $r.state = [string]$t.State
+      $r.last_result = [int64]$info.LastTaskResult
+      if ($info.LastRunTime) { $r.last_run = $info.LastRunTime.ToString('s') }
+    } catch {
+      if ($_.CategoryInfo.Category -eq 'ObjectNotFound') { $r.error = 'not found' }
+      else { $r.error = [string]$_.Exception.Message }
+    }
+    $out.Add([pscustomobject]$r)
+  }
+  $json = ConvertTo-Json -InputObject @($out) -Compress -Depth 3
+} catch {
+  $json = ConvertTo-Json -InputObject ([pscustomobject]@{ fatal = [string]$_.Exception.Message }) -Compress
+}
+ConvertTo-AsciiJson $json
 """
 
 ENCODED_TASK_QUERY = base64.b64encode(TASK_QUERY_PS1.encode("utf-16-le")).decode("ascii")
@@ -181,13 +200,14 @@ def query_tasks(names: Iterable[str], timeout: float = 30.0, runner=None) -> dic
         raise TaskQueryError(f"could not start PowerShell: {exc}") from None
     stdout = (proc.stdout or b"").decode("utf-8-sig", errors="replace").strip()
     if proc.returncode != 0:
-        stderr = (proc.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
-        hint = stderr[0][:200] if stderr else "no error output"
+        hint = _stderr_hint(proc.stderr or b"")
         raise TaskQueryError(f"PowerShell exited with code {proc.returncode}: {hint}")
     try:
         data = json.loads(stdout)
     except ValueError:
         raise TaskQueryError("PowerShell returned output that is not JSON") from None
+    if isinstance(data, dict) and "fatal" in data and "name" not in data:
+        raise TaskQueryError(_one_line(str(data["fatal"])) or "PowerShell reported an error")
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list):
@@ -206,6 +226,28 @@ def query_tasks(names: Iterable[str], timeout: float = 30.0, runner=None) -> dic
             error=item.get("error") if isinstance(item.get("error"), str) else None,
         )
     return out
+
+
+_CLIXML_ERROR = re.compile(r'<S S="Error">(.*?)</S>', re.DOTALL)
+_CLIXML_ESCAPE = re.compile(r"_x([0-9A-Fa-f]{4})_")
+
+
+def _one_line(text: str, limit: int = 200) -> str:
+    return " ".join(text.split())[:limit]
+
+
+def _stderr_hint(raw: bytes) -> str:
+    """First useful line of PowerShell's stderr, unwrapping CLIXML if present."""
+    text = raw.decode("utf-8", errors="replace").lstrip("﻿")
+    if text.lstrip().startswith("#< CLIXML"):
+        parts = [
+            html.unescape(_CLIXML_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), chunk))
+            for chunk in _CLIXML_ERROR.findall(text)
+        ]
+        hint = _one_line("".join(parts))
+        return hint or "no readable error output"
+    lines = [line for line in text.splitlines() if line.strip()]
+    return _one_line(lines[0]) if lines else "no error output"
 
 
 def describe_task_result(code: int) -> str:

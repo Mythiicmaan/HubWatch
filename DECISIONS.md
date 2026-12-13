@@ -160,3 +160,12 @@ machine is repeated as an exact step in README.md -> HUMAN-STEPS.
   `hubwatch demo` (fake apps, no probes). The README's `check` sample is rendered from the same
   fake data set, because the build may not probe the real machine. The `list` and `add` samples
   are real output against a scratch data folder.
+- **D22. Task query: no console settings, ASCII-only JSON (found in first real run).** The
+  first install showed every task check as "PowerShell exited with code 1: #< CLIXML". The
+  script set `[Console]::OutputEncoding`, which can throw when the background service has no
+  usable console, and with `-EncodedCommand` PowerShell wraps stderr in CLIXML, which hid the
+  reason. The script now leaves the console alone and escapes non-ASCII as `\uXXXX`, so any
+  code page reads the same JSON; a failure outside the per-task try/catch comes back as
+  `{"fatal": "..."}` on stdout; and stderr CLIXML is unwrapped into plain text for the
+  "unknown" detail. The status page headline now says "Only sample apps so far" instead of
+  "No apps registered yet" when only samples are listed.

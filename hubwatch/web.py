@@ -149,6 +149,8 @@ def _ago(ts: float | None, now: float) -> str:
 def _headline(summary: dict[str, int]) -> tuple[str, str]:
     total = summary.get("apps", 0)
     if total == 0:
+        if summary.get("samples"):
+            return "neutral", "Only sample apps so far"
         return "neutral", "No apps registered yet"
     if summary.get("down"):
         return "bad", f"{summary['down']} of {total} down"

@@ -12,6 +12,7 @@ from hubwatch import probes
 from hubwatch.probes import (
     CheckResult,
     Prober,
+    TASK_QUERY_PS1,
     Status,
     TaskInfo,
     TaskQueryError,
@@ -91,6 +92,43 @@ def test_no_tasks_means_no_powershell(fake_powershell):
 def test_task_query_failures_raise_task_query_error(fake_powershell, runner, message):
     with pytest.raises(TaskQueryError, match=message):
         query_tasks(["A"], runner=runner)
+
+
+CLIXML_STDERR = (
+    b"#< CLIXML\r\n"
+    b'<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+    b'<Obj S="progress" RefId="0"><TN RefId="0"><T>System.Management.Automation.PSCustomObject</T></TN>'
+    b"<MS><I64 N=\"SourceId\">1</I64></MS></Obj>"
+    b'<S S="Error">Exception setting "OutputEncoding": "The handle is invalid."_x000D__x000A_</S>'
+    b'<S S="Error">At line:4 char:1 &amp; more_x000D__x000A_</S></Objs>'
+)
+
+
+def test_clixml_stderr_is_unwrapped(fake_powershell):
+    runner = lambda argv, **kw: completed("", returncode=1, stderr=CLIXML_STDERR)  # noqa: E731
+    with pytest.raises(TaskQueryError) as exc:
+        query_tasks(["A"], runner=runner)
+    message = str(exc.value)
+    assert "CLIXML" not in message and "<" not in message
+    assert 'Exception setting "OutputEncoding": "The handle is invalid." At line:4 char:1 & more' in message
+
+
+def test_fatal_json_from_script_raises(fake_powershell):
+    payload = json.dumps({"fatal": "Invalid JSON primitive:\r\n  bad"})
+    with pytest.raises(TaskQueryError, match="Invalid JSON primitive: bad"):
+        query_tasks(["A"], runner=lambda argv, **kw: completed(payload))
+
+
+def test_ascii_escaped_names_round_trip(fake_powershell):
+    # The script escapes non-ASCII as \uXXXX so any console code page reads it the same.
+    payload = '[{"name":"\\\\Caf\\u00e9\\\\Sauvegarde","found":true,"state":"Ready","last_result":0}]'
+    out = query_tasks(["\\Café\\Sauvegarde"], runner=lambda argv, **kw: completed(payload.encode("ascii")))
+    assert out["\\Café\\Sauvegarde"].found is True
+
+
+def test_task_script_avoids_console_settings():
+    assert "[Console]" not in TASK_QUERY_PS1
+    assert "fatal" in TASK_QUERY_PS1 and "ConvertTo-AsciiJson" in TASK_QUERY_PS1
 
 
 def test_missing_powershell(monkeypatch):
