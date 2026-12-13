@@ -1,0 +1,9 @@
+# Runtime dependencies, pinned (see README "Dependencies" for why each one is here).
+psutil==7.2.2
+keyring==25.7.0
+# keyring's own dependencies on Windows, pinned too:
+jaraco.classes==3.4.0
+jaraco.context==6.1.2
+jaraco.functools==4.6.0
+more-itertools==11.2.1
+pywin32-ctypes==0.2.3

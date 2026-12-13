@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Runtime data lives in %LOCALAPPDATA%\HubWatch, never in the repo
+data/
+logs/
+*.log
+*.db
+*.sqlite
+exports/
+.env
+.env.*
+config
+config.toml
+apps.toml
+state.json
+*.lock
+stop.request
+
+# Personal files
+personal/
+*.local.*
+*.private.*
+secrets*
+.claude/settings.local.json
