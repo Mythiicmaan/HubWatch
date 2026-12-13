@@ -251,7 +251,7 @@ Your data is kept.
 |---|---|
 | `hubwatch` is not recognized | Open a **new** terminal (PATH changes only reach new ones). Check that your user PATH contains `%LOCALAPPDATA%\HubWatch\bin`. |
 | "running scripts is disabled on this system" | Run `powershell -ExecutionPolicy Bypass -File .\install.ps1 -WhatIf`, which bypasses the policy for that process only. If the repo came from a zip, run `Unblock-File .\install.ps1, .\uninstall.ps1`. |
-| Task shows "not found (or not readable by this user)" | Check the name, including its folder (`\MyApps\Backup`). Tasks created from an elevated prompt or by another account may be invisible to your user, so re-create the task as yourself. |
+| Task shows "not found (or not readable by this user)" | Check the name, including its folder (`\MyApps\Backup`). Tasks created from an elevated prompt or that run as another account (for example a dedicated service account) are usually invisible to a standard user. For a web app, the simplest fix is to drop the task check and rely on port + health: `hubwatch remove NAME`, then `hubwatch add NAME` again without `--task`. |
 | Task check shows `unknown` | PowerShell could not be run or returned an error. The reason is in the card and in the log. Other checks still run, and `unknown` never alerts. |
 | Health check: certificate error | Point `health_url` at the plain `http://127.0.0.1:<port>/...` endpoint. Local self-signed certificates are not trusted. |
 | Status page does not load | Check the log: `%LOCALAPPDATA%\HubWatch\logs\hubwatch.log`. "cannot bind" means another program has the port, so change `[status_page] port`. Check whether the task is running with `Get-ScheduledTask HubWatch \| Get-ScheduledTaskInfo`. |
