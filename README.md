@@ -370,3 +370,7 @@ everything from a **normal** (non-admin) PowerShell.
         no-reply address);
       - decide whether `PROMPT.md` and `.claude/` (left untracked) belong in the repo;
       - review `DECISIONS.md`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
