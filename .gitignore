@@ -30,3 +30,7 @@ personal/
 *.private.*
 secrets*
 .claude/settings.local.json
+
+# Local working files, never published
+PROMPT.md
+.claude/
